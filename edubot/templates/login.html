@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EduBot – Login</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0d14;
+    --surface: #111520;
+    --card: #161c2d;
+    --border: #1e2840;
+    --accent: #4f8ef7;
+    --accent2: #7c3aed;
+    --text: #e8eaf0;
+    --muted: #6b7280;
+    --success: #10b981;
+    --danger: #ef4444;
+    --grad: linear-gradient(135deg, #4f8ef7, #7c3aed);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Grotesk', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .bg-glow {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(80px);
+    opacity: 0.12;
+    pointer-events: none;
+  }
+  .bg-glow.a { width: 600px; height: 600px; background: #4f8ef7; top: -200px; right: -200px; }
+  .bg-glow.b { width: 500px; height: 500px; background: #7c3aed; bottom: -200px; left: -200px; }
+  .container { width: 100%; max-width: 420px; padding: 2rem; z-index: 10; }
+  .logo {
+    text-align: center; margin-bottom: 2rem;
+  }
+  .logo h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: 2.5rem;
+    font-weight: 800;
+    background: var(--grad);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .logo p { color: var(--muted); font-size: 0.9rem; margin-top: 0.3rem; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 2.5rem;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+  }
+  .tabs { display: flex; background: var(--surface); border-radius: 12px; padding: 4px; margin-bottom: 2rem; }
+  .tab {
+    flex: 1; padding: 0.6rem; border: none; background: transparent;
+    color: var(--muted); cursor: pointer; border-radius: 10px;
+    font-family: 'Space Grotesk', sans-serif; font-size: 0.9rem; font-weight: 500;
+    transition: all 0.2s;
+  }
+  .tab.active { background: var(--accent); color: white; }
+  .form-group { margin-bottom: 1.2rem; }
+  label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 0.5rem; font-weight: 500; }
+  input, select {
+    width: 100%; padding: 0.8rem 1rem;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; color: var(--text);
+    font-family: 'Space Grotesk', sans-serif; font-size: 0.9rem;
+    transition: border-color 0.2s; outline: none;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  select option { background: var(--surface); }
+  .btn {
+    width: 100%; padding: 0.9rem;
+    background: var(--grad); border: none;
+    border-radius: 12px; color: white;
+    font-family: 'Syne', sans-serif; font-size: 1rem; font-weight: 700;
+    cursor: pointer; transition: opacity 0.2s, transform 0.1s;
+    margin-top: 0.5rem;
+  }
+  .btn:hover { opacity: 0.9; }
+  .btn:active { transform: scale(0.98); }
+  .error-msg {
+    background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3);
+    color: #f87171; padding: 0.7rem 1rem; border-radius: 10px;
+    font-size: 0.85rem; margin-bottom: 1rem; display: none;
+  }
+  .form-panel { display: none; }
+  .form-panel.active { display: block; }
+  .features {
+    display: flex; gap: 1rem; margin-top: 2rem; flex-wrap: wrap;
+  }
+  .feature {
+    flex: 1; min-width: 100px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 12px; padding: 0.8rem;
+    text-align: center; font-size: 0.75rem; color: var(--muted);
+  }
+  .feature span { font-size: 1.3rem; display: block; margin-bottom: 0.3rem; }
+</style>
+</head>
+<body>
+<div class="bg-glow a"></div>
+<div class="bg-glow b"></div>
+<div class="container">
+  <div class="logo">
+    <h1>🎓 EduBot</h1>
+    <p>Your AI-powered multilingual learning assistant</p>
+  </div>
+  <div class="card">
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('login')">Login</button>
+      <button class="tab" onclick="switchTab('signup')">Sign Up</button>
+    </div>
+    <div id="error-msg" class="error-msg"></div>
+
+    <!-- Login Form -->
+    <div id="login-panel" class="form-panel active">
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="login-email" placeholder="you@example.com">
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="login-password" placeholder="••••••••">
+      </div>
+      <button class="btn" onclick="doLogin()">Login →</button>
+    </div>
+
+    <!-- Signup Form -->
+    <div id="signup-panel" class="form-panel">
+      <div class="form-group">
+        <label>Username</label>
+        <input type="text" id="signup-username" placeholder="yourname">
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="signup-email" placeholder="you@example.com">
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="signup-password" placeholder="••••••••">
+      </div>
+      <div class="form-group">
+        <label>Preferred Language</label>
+        <select id="signup-language">
+          <option value="en">🇺🇸 English</option>
+          <option value="ta">🇮🇳 Tamil</option>
+          <option value="hi">🇮🇳 Hindi</option>
+          <option value="es">🇪🇸 Spanish</option>
+          <option value="fr">🇫🇷 French</option>
+          <option value="de">🇩🇪 German</option>
+          <option value="zh">🇨🇳 Chinese</option>
+          <option value="ar">🇸🇦 Arabic</option>
+          <option value="ja">🇯🇵 Japanese</option>
+          <option value="ko">🇰🇷 Korean</option>
+          <option value="pt">🇧🇷 Portuguese</option>
+          <option value="te">🇮🇳 Telugu</option>
+          <option value="ml">🇮🇳 Malayalam</option>
+          <option value="kn">🇮🇳 Kannada</option>
+          <option value="bn">🇮🇳 Bengali</option>
+          <option value="mr">🇮🇳 Marathi</option>
+          <option value="gu">🇮🇳 Gujarati</option>
+          <option value="ur">🇵🇰 Urdu</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Role</label>
+        <select id="signup-role">
+          <option value="student">📚 Student</option>
+          <option value="teacher">👨‍🏫 Teacher</option>
+        </select>
+      </div>
+      <button class="btn" onclick="doSignup()">Create Account →</button>
+    </div>
+  </div>
+
+  <div class="features">
+    <div class="feature"><span>🌐</span>Multilingual</div>
+    <div class="feature"><span>🎤</span>Voice Chat</div>
+    <div class="feature"><span>👥</span>Group Study</div>
+    <div class="feature"><span>📚</span>Materials</div>
+  </div>
+</div>
+
+<script>
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', (i===0 && tab==='login') || (i===1 && tab==='signup')));
+  document.getElementById('login-panel').classList.toggle('active', tab === 'login');
+  document.getElementById('signup-panel').classList.toggle('active', tab === 'signup');
+  document.getElementById('error-msg').style.display = 'none';
+}
+
+function showError(msg) {
+  const el = document.getElementById('error-msg');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+async function doLogin() {
+  const email = document.getElementById('login-email').value;
+  const password = document.getElementById('login-password').value;
+  if (!email || !password) { showError('Please fill all fields'); return; }
+  
+  const r = await fetch('/login', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({email, password})
+  });
+  const d = await r.json();
+  if (d.success) window.location.href = d.redirect;
+  else showError(d.error || 'Login failed');
+}
+
+async function doSignup() {
+  const username = document.getElementById('signup-username').value;
+  const email = document.getElementById('signup-email').value;
+  const password = document.getElementById('signup-password').value;
+  const language = document.getElementById('signup-language').value;
+  const role = document.getElementById('signup-role').value;
+  if (!username || !email || !password) { showError('Please fill all fields'); return; }
+  
+  const r = await fetch('/signup', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({username, email, password, language, role})
+  });
+  const d = await r.json();
+  if (d.success) window.location.href = d.redirect;
+  else showError(d.error || 'Signup failed');
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    if (document.getElementById('login-panel').classList.contains('active')) doLogin();
+    else doSignup();
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EduBot – Chat</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
+<style>
+:root {
+  --bg: #0a0d14; --surface: #111520; --card: #161c2d;
+  --border: #1e2840; --accent: #4f8ef7; --accent2: #7c3aed;
+  --text: #e8eaf0; --muted: #6b7280; --success: #10b981;
+  --user-bubble: #1e3a5f; --bot-bubble: #161c2d;
+  --grad: linear-gradient(135deg, #4f8ef7, #7c3aed);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: var(--bg); color: var(--text); font-family: 'Space Grotesk', sans-serif; height: 100vh; display: flex; overflow: hidden; }
+
+/* Sidebar */
+.sidebar {
+  width: 280px; background: var(--surface); border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; flex-shrink: 0;
+}
+.sidebar-header {
+  padding: 1.2rem 1rem; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 0.7rem;
+}
+.logo-text { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.3rem;
+  background: var(--grad); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+.new-chat-btn {
+  margin: 1rem; padding: 0.7rem; background: var(--grad);
+  border: none; border-radius: 10px; color: white; cursor: pointer;
+  font-family: 'Space Grotesk', sans-serif; font-size: 0.85rem; font-weight: 600;
+  display: flex; align-items: center; gap: 0.5rem; justify-content: center;
+}
+.new-chat-btn:hover { opacity: 0.9; }
+.conv-list { flex: 1; overflow-y: auto; padding: 0 0.5rem; }
+.conv-item {
+  padding: 0.7rem 0.8rem; border-radius: 10px; cursor: pointer;
+  margin-bottom: 0.3rem; font-size: 0.82rem; color: var(--muted);
+  transition: background 0.2s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  border: 1px solid transparent;
+}
+.conv-item:hover { background: var(--card); color: var(--text); }
+.conv-item.active { background: var(--card); color: var(--text); border-color: var(--border); }
+.sidebar-footer { padding: 1rem; border-top: 1px solid var(--border); }
+.user-info { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 0.7rem; }
+.avatar {
+  width: 36px; height: 36px; border-radius: 50%;
+  background: var(--grad); display: flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 0.9rem; flex-shrink: 0;
+}
+.user-details p { font-size: 0.85rem; font-weight: 600; }
+.user-details span { font-size: 0.75rem; color: var(--muted); }
+.lang-selector {
+  display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.7rem;
+  background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+  font-size: 0.8rem; cursor: pointer;
+}
+.lang-select-input {
+  background: transparent; border: none; color: var(--text); flex: 1;
+  font-family: 'Space Grotesk', sans-serif; font-size: 0.8rem; cursor: pointer; outline: none;
+}
+.lang-select-input option { background: var(--card); }
+.sidebar-nav { display: flex; gap: 0.5rem; margin-top: 0.7rem; }
+.nav-btn {
+  flex: 1; padding: 0.5rem; background: var(--card); border: 1px solid var(--border);
+  border-radius: 8px; color: var(--muted); font-size: 0.75rem; cursor: pointer;
+  font-family: 'Space Grotesk', sans-serif; transition: all 0.2s; text-decoration: none;
+  text-align: center; display: block;
+}
+.nav-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* Main Chat */
+.main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+.chat-header {
+  padding: 1rem 1.5rem; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--surface);
+}
+.chat-title { font-weight: 600; font-size: 0.95rem; }
+.lang-indicator {
+  display: flex; align-items: center; gap: 0.4rem; background: var(--card);
+  padding: 0.3rem 0.7rem; border-radius: 20px; font-size: 0.75rem;
+  border: 1px solid var(--border); color: var(--accent);
+}
+.header-actions { display: flex; gap: 0.5rem; }
+.icon-btn {
+  width: 34px; height: 34px; background: var(--card); border: 1px solid var(--border);
+  border-radius: 8px; display: flex; align-items: center; justify-content: center;
+  cursor: pointer; color: var(--muted); font-size: 1rem; transition: all 0.2s;
+}
+.icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* Messages */
+.messages { flex: 1; overflow-y: auto; padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; }
+.message { display: flex; gap: 0.8rem; max-width: 80%; animation: fadeIn 0.3s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.message.user { align-self: flex-end; flex-direction: row-reverse; }
+.message.assistant { align-self: flex-start; }
+.msg-avatar {
+  width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; font-size: 0.85rem;
+}
+.message.user .msg-avatar { background: var(--grad); }
+.message.assistant .msg-avatar { background: var(--card); border: 1px solid var(--border); }
+.msg-content { display: flex; flex-direction: column; gap: 0.3rem; }
+.bubble {
+  padding: 0.8rem 1rem; border-radius: 16px; font-size: 0.9rem; line-height: 1.6;
+  word-wrap: break-word; white-space: pre-wrap;
+}
+.message.user .bubble { background: var(--user-bubble); border-radius: 16px 4px 16px 16px; }
+.message.assistant .bubble { background: var(--bot-bubble); border: 1px solid var(--border); border-radius: 4px 16px 16px 16px; }
+.msg-time { font-size: 0.7rem; color: var(--muted); }
+.message.user .msg-time { text-align: right; }
+.msg-type-badge {
+  display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.72rem;
+  color: var(--accent); background: rgba(79,142,247,0.1); padding: 0.2rem 0.5rem;
+  border-radius: 6px; margin-bottom: 0.3rem;
+}
+.file-preview { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 0.6rem 0.8rem; font-size: 0.8rem; color: var(--muted); display: flex; align-items: center; gap: 0.5rem; }
+
+/* Materials Panel */
+.materials-panel {
+  background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+  padding: 1rem; margin-top: 0.5rem; align-self: flex-start; max-width: 90%;
+}
+.materials-panel h4 { font-size: 0.85rem; color: var(--accent); margin-bottom: 0.7rem; }
+.material-item {
+  display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.7rem;
+  background: var(--surface); border-radius: 8px; margin-bottom: 0.4rem;
+  text-decoration: none; color: var(--text); font-size: 0.82rem; border: 1px solid var(--border);
+  transition: border-color 0.2s;
+}
+.material-item:hover { border-color: var(--accent); }
+.material-type { font-size: 1rem; }
+
+/* Typing indicator */
+.typing { display: flex; align-items: center; gap: 4px; padding: 0.8rem 1rem; }
+.typing span { width: 6px; height: 6px; background: var(--muted); border-radius: 50%; animation: bounce 1.2s infinite; }
+.typing span:nth-child(2) { animation-delay: 0.2s; }
+.typing span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes bounce { 0%,60%,100% { transform: translateY(0); } 30% { transform: translateY(-6px); } }
+
+/* Input Area */
+.input-area { padding: 1rem 1.5rem; border-top: 1px solid var(--border); background: var(--surface); }
+.input-toolbar { display: flex; gap: 0.5rem; margin-bottom: 0.7rem; }
+.tool-btn {
+  padding: 0.35rem 0.7rem; background: var(--card); border: 1px solid var(--border);
+  border-radius: 8px; color: var(--muted); font-size: 0.78rem; cursor: pointer;
+  display: flex; align-items: center; gap: 0.3rem; transition: all 0.2s;
+  font-family: 'Space Grotesk', sans-serif;
+}
+.tool-btn:hover, .tool-btn.active { border-color: var(--accent); color: var(--accent); }
+.tool-btn.recording { border-color: #ef4444; color: #ef4444; animation: pulse 1s infinite; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.6; } }
+.input-box { display: flex; gap: 0.7rem; align-items: flex-end; }
+.text-input {
+  flex: 1; padding: 0.85rem 1rem; background: var(--card); border: 1px solid var(--border);
+  border-radius: 14px; color: var(--text); font-family: 'Space Grotesk', sans-serif; font-size: 0.9rem;
+  outline: none; resize: none; transition: border-color 0.2s; min-height: 48px; max-height: 140px;
+}
+.text-input:focus { border-color: var(--accent); }
+.send-btn {
+  width: 48px; height: 48px; background: var(--grad); border: none;
+  border-radius: 12px; color: white; cursor: pointer; font-size: 1.1rem;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  transition: opacity 0.2s; 
+}
+.send-btn:hover { opacity: 0.85; }
+.file-indicator {
+  background: rgba(79,142,247,0.1); border: 1px solid rgba(79,142,247,0.3);
+  border-radius: 8px; padding: 0.4rem 0.8rem; font-size: 0.8rem; color: var(--accent);
+  display: none; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;
+}
+.welcome { text-align: center; padding: 3rem 2rem; color: var(--muted); }
+.welcome h2 { font-family: 'Syne', sans-serif; font-size: 1.8rem; color: var(--text); margin-bottom: 0.5rem; }
+.welcome p { font-size: 0.9rem; margin-bottom: 2rem; }
+.suggestions { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; }
+.suggest-btn {
+  padding: 0.5rem 1rem; background: var(--card); border: 1px solid var(--border);
+  border-radius: 20px; color: var(--text); font-size: 0.82rem; cursor: pointer;
+  transition: all 0.2s; font-family: 'Space Grotesk', sans-serif;
+}
+.suggest-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+.translate-btn {
+  background: transparent; border: 1px solid var(--border); border-radius: 4px;
+  color: var(--muted); font-size: 0.7rem; cursor: pointer; padding: 0.15rem 0.4rem;
+  margin-top: 0.3rem; align-self: flex-start; transition: all 0.2s;
+  font-family: 'Space Grotesk', sans-serif;
+}
+.translate-btn:hover { border-color: var(--accent); color: var(--accent); }
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div class="sidebar">
+  <div class="sidebar-header">
+    <span style="font-size:1.5rem">🎓</span>
+    <span class="logo-text">EduBot</span>
+  </div>
+  <button class="new-chat-btn" onclick="newConversation()">➕ New Chat</button>
+  
+  <div class="conv-list" id="conv-list">
+    {% for c in conversations %}
+    <div class="conv-item {% if loop.first %}active{% endif %}" onclick="loadConversation({{ c.id }}, this)" data-id="{{ c.id }}">
+      💬 {{ c.title }}
+    </div>
+    {% endfor %}
+  </div>
+
+  <div style="padding: 1rem 1rem 0.5rem; font-size: 0.75rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em;">
+    Recent Searches
+  </div>
+  <div class="conv-list" id="search-history" style="flex: 0 0 150px; border-bottom: 1px solid var(--border);">
+    <!-- Search history items will be loaded here -->
+  </div>
+
+  <div class="sidebar-footer">
+    <div class="user-info">
+      <div class="avatar">{{ user.username[0].upper() }}</div>
+      <div class="user-details">
+        <p>{{ user.username }}</p>
+        <span>{{ user.role.title() }}</span>
+      </div>
+    </div>
+    <div class="lang-selector">
+      <span>🌐</span>
+      <select class="lang-select-input" id="global-lang" onchange="changeLanguage(this.value)">
+        <option value="en" {% if user.language=='en' %}selected{% endif %}>English</option>
+        <option value="ta" {% if user.language=='ta' %}selected{% endif %}>Tamil</option>
+        <option value="hi" {% if user.language=='hi' %}selected{% endif %}>Hindi</option>
+        <option value="es" {% if user.language=='es' %}selected{% endif %}>Spanish</option>
+        <option value="fr" {% if user.language=='fr' %}selected{% endif %}>French</option>
+        <option value="de" {% if user.language=='de' %}selected{% endif %}>German</option>
+        <option value="zh" {% if user.language=='zh' %}selected{% endif %}>Chinese</option>
+        <option value="ar" {% if user.language=='ar' %}selected{% endif %}>Arabic</option>
+        <option value="ja" {% if user.language=='ja' %}selected{% endif %}>Japanese</option>
+        <option value="ko" {% if user.language=='ko' %}selected{% endif %}>Korean</option>
+        <option value="te" {% if user.language=='te' %}selected{% endif %}>Telugu</option>
+        <option value="ml" {% if user.language=='ml' %}selected{% endif %}>Malayalam</option>
+        <option value="kn" {% if user.language=='kn' %}selected{% endif %}>Kannada</option>
+        <option value="bn" {% if user.language=='bn' %}selected{% endif %}>Bengali</option>
+        <option value="mr" {% if user.language=='mr' %}selected{% endif %}>Marathi</option>
+        <option value="gu" {% if user.language=='gu' %}selected{% endif %}>Gujarati</option>
+        <option value="ur" {% if user.language=='ur' %}selected{% endif %}>Urdu</option>
+        <option value="pt" {% if user.language=='pt' %}selected{% endif %}>Portuguese</option>
+        <option value="ru" {% if user.language=='ru' %}selected{% endif %}>Russian</option>
+        <option value="tr" {% if user.language=='tr' %}selected{% endif %}>Turkish</option>
+      </select>
+    </div>
+    <div class="sidebar-nav">
+      <a href="/groups" class="nav-btn">👥 Groups</a>
+      <a href="/logout" class="nav-btn">🚪 Logout</a>
+    </div>
+  </div>
+</div>
+
+<!-- Main Chat -->
+<div class="main">
+  <div class="chat-header">
+    <div class="chat-title" id="chat-title">EduBot Chat</div>
+    <div style="display:flex; align-items:center; gap:0.7rem;">
+      <div class="lang-indicator" id="lang-indicator">
+        🌐 <span id="lang-name">{{ user.language.upper() }}</span>
+      </div>
+      <div class="header-actions">
+        <div class="icon-btn" onclick="clearChat()" title="Clear Chat">🗑️</div>
+        <div class="icon-btn" onclick="toggleTTS()" id="tts-btn" title="Text-to-Speech">🔊</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="messages" id="messages">
+    <div class="welcome" id="welcome-msg">
+      <h2>👋 Hello, {{ user.username }}!</h2>
+      <p>Ask me anything or find study materials in your language</p>
+      <div class="suggestions">
+        <button class="suggest-btn" onclick="sendSuggestion(this)">📊 Give notes for Data Science</button>
+        <button class="suggest-btn" onclick="sendSuggestion(this)">🧮 Explain Pythagoras theorem</button>
+        <button class="suggest-btn" onclick="sendSuggestion(this)">🐍 Python study materials</button>
+        <button class="suggest-btn" onclick="sendSuggestion(this)">💡 Study tips for exams</button>
+        <button class="suggest-btn" onclick="sendSuggestion(this)">🤖 Machine learning resources</button>
+        <button class="suggest-btn" onclick="sendSuggestion(this)">📝 Help me with my assignment</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="input-area">
+    <div class="file-indicator" id="file-indicator">
+      📎 <span id="file-name"></span>
+      <span onclick="clearFile()" style="cursor:pointer; margin-left:auto;">✕</span>
+    </div>
+    <div class="input-toolbar">
+      <button class="tool-btn" onclick="triggerFile('image/*')" title="Upload Image">📷 Image</button>
+      <button class="tool-btn" onclick="triggerFile('*')" title="Upload File">📎 File</button>
+      <button class="tool-btn" id="voice-btn" onclick="toggleVoice()" title="Voice Input">🎤 Voice</button>
+      <button class="tool-btn" onclick="searchMaterials()" title="Study Materials">📚 Materials</button>
+    </div>
+    <div class="input-box">
+      <textarea class="text-input" id="user-input" placeholder="Ask anything... (in any language)" rows="1"
+        onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+      <button class="send-btn" onclick="sendMessage()">➤</button>
+    </div>
+    <input type="file" id="file-input" style="display:none" onchange="handleFileSelect(this)">
+  </div>
+</div>
+
+<script>
+let currentConvId = null;
+let ttsEnabled = true;
+let recognition = null;
+let isRecording = false;
+let pendingFile = null;
+let currentLang = '{{ user.language }}';
+let isStreaming = false;
+
+// ─── SocketIO setup ───────────────────────────────────────────────────────────
+const socket = io({ transports: ['websocket', 'polling'] });
+
+socket.on('connect', () => console.log('🟢 Socket connected:', socket.id));
+socket.on('disconnect', () => console.log('🔴 Socket disconnected'));
+
+// Server saved the user message — update conv id / sidebar
+socket.on('user_message_saved', (d) => {
+  currentConvId = d.conv_id;
+  updateConvList(d.conv_id, d.conv_title);
+});
+
+// A new token arrived from Ollama — append it to the streaming bubble
+socket.on('bot_token', (d) => {
+  let bubble = document.getElementById('streaming-bubble');
+  if (!bubble) {
+    // First token: remove typing indicator and create streaming bubble
+    removeTyping();
+    const msgs = document.getElementById('messages');
+    const div = document.createElement('div');
+    div.className = 'message assistant';
+    div.innerHTML = `<div class="msg-avatar">🤖</div>
+      <div class="msg-content">
+        <div class="bubble" id="streaming-bubble"></div>
+        <button class="translate-btn" onclick="translateMessage(null, this)" title="Translate message">🌐 Translate</button>
+        <div class="msg-time" id="streaming-time">${new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</div>
+      </div>`;
+    msgs.appendChild(div);
+    bubble = document.getElementById('streaming-bubble');
+  }
+  bubble.textContent += d.token;
+  document.getElementById('messages').scrollTop = document.getElementById('messages').scrollHeight;
+});
+
+// Streaming finished
+socket.on('bot_done', () => {
+  isStreaming = false;
+  const bubble = document.getElementById('streaming-bubble');
+  if (bubble) bubble.id = '';  // detach streaming id
+  enableInput();
+
+  // TTS the full response
+  if (bubble && ttsEnabled && 'speechSynthesis' in window) {
+    const utter = new SpeechSynthesisUtterance(bubble.textContent);
+    utter.lang = currentLang;
+    window.speechSynthesis.speak(utter);
+  }
+});
+
+// Server saved the AI message and found study materials
+socket.on('bot_message_saved', (d) => {
+  if (d.materials && d.materials.length > 0) appendMaterials(d.materials);
+  // Add database ID for translation to the live bubble
+  if (d.message && d.message.id) {
+    const bubbles = document.querySelectorAll('.message.assistant .msg-content');
+    const lastContent = bubbles[bubbles.length - 1];
+    if (lastContent) {
+      const existingBtn = lastContent.querySelector('.translate-btn');
+      if (existingBtn) {
+        existingBtn.onclick = () => translateMessage(d.message.id, existingBtn);
+      } else {
+        const btn = document.createElement('button');
+        btn.className = 'translate-btn';
+        btn.innerHTML = '🌐 Translate';
+        btn.onclick = () => translateMessage(d.message.id, btn);
+        lastContent.insertBefore(btn, lastContent.querySelector('.msg-time'));
+      }
+    }
+  }
+});
+
+socket.on('bot_error', (d) => {
+  removeTyping();
+  isStreaming = false;
+  enableInput();
+  appendMessage('assistant', '⚠️ ' + (d.error || 'An error occurred.'));
+});
+
+// ─── Input helpers ────────────────────────────────────────────────────────────
+function disableInput() {
+  document.getElementById('user-input').disabled = true;
+  document.querySelector('.send-btn').disabled = true;
+}
+function enableInput() {
+  document.getElementById('user-input').disabled = false;
+  document.querySelector('.send-btn').disabled = false;
+}
+
+// Auto-resize textarea
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 140) + 'px';
+}
+
+// Language change
+async function changeLanguage(lang) {
+  currentLang = lang;
+  await fetch('/api/update-language', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({language: lang})
+  });
+  document.getElementById('lang-name').textContent = lang.toUpperCase();
+}
+
+// Conversation management
+function newConversation() {
+  currentConvId = null;
+  document.getElementById('messages').innerHTML = '';
+  document.getElementById('welcome-msg') && document.getElementById('welcome-msg').remove();
+  document.getElementById('chat-title').textContent = 'New Chat';
+  document.querySelectorAll('.conv-item').forEach(el => el.classList.remove('active'));
+  appendWelcome();
+}
+
+function appendWelcome() {
+  const msgs = document.getElementById('messages');
+  msgs.innerHTML = `<div class="welcome" id="welcome-msg">
+    <h2>💬 New Conversation</h2><p>What would you like to learn today?</p>
+    <div class="suggestions">
+      <button class="suggest-btn" onclick="sendSuggestion(this)">📊 Give notes for Data Science</button>
+      <button class="suggest-btn" onclick="sendSuggestion(this)">🧮 Explain a concept</button>
+      <button class="suggest-btn" onclick="sendSuggestion(this)">📚 Find study materials</button>
+      <button class="suggest-btn" onclick="sendSuggestion(this)">💡 Study tips</button>
+    </div>
+  </div>`;
+}
+
+async function loadConversation(id, el) {
+  currentConvId = id;
+  document.querySelectorAll('.conv-item').forEach(e => e.classList.remove('active'));
+  if (el) el.classList.add('active');
+  
+  const msgs = document.getElementById('messages');
+  msgs.innerHTML = '<div style="text-align:center;padding:2rem;color:var(--muted)">Loading...</div>';
+  
+  const r = await fetch(`/api/conversations/${id}/messages`);
+  const messages = await r.json();
+  msgs.innerHTML = '';
+  messages.forEach(m => appendMessage(m.role, m.content, m.message_type, m.file_path, m.timestamp, m.id));
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+async function clearChat() {
+  if (!currentConvId || !confirm('Clear this conversation?')) return;
+  await fetch(`/api/conversations/${currentConvId}/messages`, {method: 'DELETE'});
+  document.getElementById('messages').innerHTML = '';
+  appendWelcome();
+}
+
+// Message display
+function appendMessage(role, content, type='text', filePath=null, timestamp=null, msgId=null) {
+  const welcome = document.getElementById('welcome-msg');
+  if (welcome) welcome.remove();
+  
+  const msgs = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = `message ${role}`;
+  
+  const typeIcons = { voice: '🎤', image: '📷', file: '📎', text: '' };
+  const typeBadge = type !== 'text' ? `<div class="msg-type-badge">${typeIcons[type] || '📄'} ${type}</div>` : '';
+  const timeStr = timestamp ? new Date(timestamp).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+  
+  const fileHtml = filePath ? `<div class="file-preview">📎 ${filePath.split('/').pop()}</div>` : '';
+  const avatarIcon = role === 'user' ? '👤' : '🤖';
+  const translateBtn = role === 'assistant' ? `<button class="translate-btn" onclick="translateMessage(${msgId || 'null'}, this)" title="Translate message">🌐 Translate</button>` : '';
+
+  div.innerHTML = `
+    <div class="msg-avatar">${avatarIcon}</div>
+    <div class="msg-content">
+      ${typeBadge}
+      ${fileHtml}
+      <div class="bubble">${escapeHtml(content)}</div>
+      ${translateBtn}
+      <div class="msg-time">${timeStr}</div>
+    </div>`;
+  
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+  
+  if (role === 'assistant' && ttsEnabled && 'speechSynthesis' in window) {
+    const utter = new SpeechSynthesisUtterance(content);
+    utter.lang = currentLang;
+    window.speechSynthesis.speak(utter);
+  }
+  return div;
+}
+
+function appendMaterials(materials) {
+  if (!materials || materials.length === 0) return;
+  const msgs = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = 'materials-panel';
+  const typeIcons = { pdf: '📄', video: '🎬', link: '🔗', note: '📝' };
+  div.innerHTML = `<h4>📚 Study Materials Found</h4>` +
+    materials.map(m => {
+      const icon = typeIcons[m.material_type] || '📄';
+      const href = m.url || (m.file_path ? `/${m.file_path}` : '#');
+      return `<a class="material-item" href="${href}" target="_blank">
+        <span class="material-type">${icon}</span>
+        <div><div style="font-weight:600">${escapeHtml(m.title)}</div>
+        <div style="font-size:0.75rem;color:var(--muted)">${escapeHtml(m.description || m.subject || '')}</div></div>
+        <span style="margin-left:auto;color:var(--muted);font-size:0.8rem">${m.material_type.toUpperCase()}</span>
+      </a>`;
+    }).join('');
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function appendTyping() {
+  const msgs = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.id = 'typing-indicator';
+  div.className = 'message assistant';
+  div.innerHTML = `<div class="msg-avatar">🤖</div>
+    <div class="msg-content"><div class="bubble"><div class="typing"><span></span><span></span><span></span></div></div></div>`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function removeTyping() {
+  const t = document.getElementById('typing-indicator');
+  if (t) t.remove();
+}
+
+// ─── Send message via SocketIO (streaming) ────────────────────────────────────
+async function sendMessage(forceMsg = null, type = 'text') {
+  if (isStreaming) return;  // don't send while bot is still replying
+
+  const input = document.getElementById('user-input');
+  const msg = forceMsg || input.value.trim();
+
+  // File uploads still go through REST
+  if (pendingFile) {
+    await sendFileViaRest(msg, type);
+    return;
+  }
+
+  if (!msg) return;
+
+  const welcome = document.getElementById('welcome-msg');
+  if (welcome) welcome.remove();
+
+  appendMessage('user', msg, type);
+  input.value = '';
+  input.style.height = 'auto';
+
+  appendTyping();
+  disableInput();
+  isStreaming = true;
+
+  // Emit to server — streaming response comes back as bot_token / bot_done events
+  socket.emit('chat_message', { message: msg, conv_id: currentConvId, type: type });
+}
+
+// File upload via REST (unchanged behaviour for upload, but streams AI)
+async function sendFileViaRest(msg, type) {
+  appendMessage('user', msg || 'File uploaded', type, pendingFile?.name);
+  appendTyping();
+  disableInput();
+  isStreaming = true;
+
+  const fd = new FormData();
+  if (msg) fd.append('message', msg);
+  if (currentConvId) fd.append('conv_id', currentConvId);
+  fd.append('type', type);
+  fd.append('file', pendingFile);
+  clearFile();
+
+  try {
+    const r = await fetch('/api/chat', {method: 'POST', body: fd});
+    const d = await r.json();
+    
+    if (d.success) {
+      currentConvId = d.conv_id;
+      updateConvList(d.conv_id, d.conv_title);
+
+      // Now request the stream from SocketIO over this conversation
+      socket.emit('chat_message_from_file', {
+        conv_id: d.conv_id,
+        user_message: msg,
+        file_content: d.file_content
+      });
+    } else {
+      removeTyping();
+      enableInput();
+      isStreaming = false;
+      appendMessage('assistant', '⚠️ Upload failed: ' + (d.error || 'Unknown error'));
+    }
+  } catch (e) {
+    removeTyping();
+    enableInput();
+    isStreaming = false;
+    appendMessage('assistant', '⚠️ Connection error. Please try again.');
+  }
+}
+
+function sendSuggestion(btn) {
+  const text = btn.textContent.replace(/^[^\s]+\s/, '').trim();
+  document.getElementById('user-input').value = text;
+  sendMessage();
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+
+// File handling
+function triggerFile(accept) {
+  const fi = document.getElementById('file-input');
+  fi.accept = accept;
+  fi.click();
+}
+
+function handleFileSelect(input) {
+  if (!input.files[0]) return;
+  pendingFile = input.files[0];
+  document.getElementById('file-name').textContent = pendingFile.name;
+  document.getElementById('file-indicator').style.display = 'flex';
+}
+
+function clearFile() {
+  pendingFile = null;
+  document.getElementById('file-input').value = '';
+  document.getElementById('file-indicator').style.display = 'none';
+}
+
+// Voice input
+const SR_LANG_MAP = {
+  'en': 'en-US', 'ta': 'ta-IN', 'hi': 'hi-IN', 'es': 'es-ES', 'fr': 'fr-FR',
+  'de': 'de-DE', 'zh': 'zh-CN', 'ar': 'ar-SA', 'ja': 'ja-JP', 'ko': 'ko-KR',
+  'te': 'te-IN', 'ml': 'ml-IN', 'kn': 'kn-IN', 'bn': 'bn-IN', 'mr': 'mr-IN',
+  'gu': 'gu-IN', 'ur': 'ur-PK', 'pt': 'pt-PT', 'ru': 'ru-RU', 'tr': 'tr-TR'
+};
+
+function toggleVoice() {
+  if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
+    alert('Speech recognition not supported in this browser. Try Chrome/Edge.');
+    return;
+  }
+  const btn = document.getElementById('voice-btn');
+  const input = document.getElementById('user-input');
+
+  if (isRecording) {
+    if (recognition) recognition.stop();
+    isRecording = false;
+    btn.classList.remove('recording');
+    btn.textContent = '🎤 Voice';
+    input.placeholder = "Ask anything... (in any language)";
+    return;
+  }
+  
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SR();
+  recognition.lang = SR_LANG_MAP[currentLang] || currentLang;
+  recognition.continuous = false;
+  recognition.interimResults = true;
+
+  recognition.onresult = (e) => {
+    let interimTranscript = '';
+    let finalTranscript = '';
+
+    for (let i = e.resultIndex; i < e.results.length; ++i) {
+      if (e.results[i].isFinal) {
+        finalTranscript += e.results[i][0].transcript;
+      } else {
+        interimTranscript += e.results[i][0].transcript;
+      }
+    }
+
+    input.value = finalTranscript || interimTranscript;
+    autoResize(input);
+
+    if (finalTranscript.trim()) {
+      sendMessage(finalTranscript.trim(), 'voice');
+    }
+  };
+
+  recognition.onerror = (e) => {
+    console.error('Speech recognition error:', e.error);
+    alert('Voice input error: ' + e.error + '. (Check microphone permissions or HTTPS connection)');
+    isRecording = false;
+    btn.classList.remove('recording');
+    btn.textContent = '🎤 Voice';
+    input.placeholder = "Ask anything... (in any language)";
+  };
+
+  recognition.onend = () => {
+    isRecording = false;
+    btn.classList.remove('recording');
+    btn.textContent = '🎤 Voice';
+    input.placeholder = "Ask anything... (in any language)";
+  };
+
+  try {
+    recognition.start();
+    isRecording = true;
+    btn.classList.add('recording');
+    btn.textContent = '🔴 Recording...';
+    input.placeholder = "Listening...";
+  } catch (err) {
+    console.error("Failed to start voice recognition:", err);
+  }
+}
+
+// TTS toggle
+function toggleTTS() {
+  ttsEnabled = !ttsEnabled;
+  const btn = document.getElementById('tts-btn');
+  btn.style.color = ttsEnabled ? '' : 'var(--muted)';
+  btn.title = ttsEnabled ? 'Disable TTS' : 'Enable TTS';
+  if (!ttsEnabled) window.speechSynthesis.cancel();
+}
+
+// Search materials
+async function searchMaterials(forcedQuery = null) {
+  const q = forcedQuery || prompt('Search for study materials:');
+  if (!q) return;
+  const r = await fetch(`/api/materials/search?q=${encodeURIComponent(q)}`);
+  const materials = await r.json();
+  if (materials.length > 0) {
+    appendMaterials(materials);
+  } else {
+    appendMessage('assistant', `No materials found for "${q}". Try a different search term.`);
+  }
+  loadSearchHistory();
+}
+
+// Update conversation list
+function updateConvList(id, title) {
+  const list = document.getElementById('conv-list');
+  let existing = list.querySelector(`[data-id="${id}"]`);
+  if (!existing) {
+    existing = document.createElement('div');
+    existing.className = 'conv-item active';
+    existing.dataset.id = id;
+    existing.onclick = () => loadConversation(id, existing);
+    list.insertBefore(existing, list.firstChild);
+  }
+  existing.textContent = '💬 ' + (title || 'Conversation');
+  document.querySelectorAll('.conv-item').forEach(e => e.classList.remove('active'));
+  existing.classList.add('active');
+  document.getElementById('chat-title').textContent = title || 'EduBot Chat';
+}
+
+function escapeHtml(text) {
+  if (!text) return '';
+  return text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// Load first conversation if exists
+{% if conversations %}
+loadConversation({{ conversations[0].id }}, document.querySelector('.conv-item'));
+{% endif %}
+
+// Translation
+async function translateMessage(msgId, btn) {
+  if (!msgId) {
+    alert("This message cannot be translated yet (waiting for sync).");
+    return;
+  }
+  const bubble = btn.parentElement.querySelector('.bubble');
+  const originalText = bubble.textContent;
+  btn.disabled = true;
+  btn.textContent = '⌛ Translating...';
+  
+  try {
+    const r = await fetch('/api/translate', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ message_id: msgId, target_lang: currentLang })
+    });
+    const d = await r.json();
+    if (d.success) {
+      bubble.textContent = d.translated_text;
+      btn.textContent = '✅ Translated';
+      btn.onclick = (e) => { 
+        e.stopPropagation();
+        bubble.textContent = originalText; 
+        btn.textContent = '🌐 Show Original'; 
+        btn.onclick = (ev) => { ev.stopPropagation(); translateMessage(msgId, btn); };
+      };
+    }
+  } catch (e) {
+    console.error(e);
+    btn.textContent = '❌ Error';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// Search History
+async function loadSearchHistory() {
+  try {
+    const r = await fetch('/api/search-history');
+    const d = await r.json();
+    updateSearchList(d);
+  } catch (e) { console.error("History error:", e); }
+}
+
+function updateSearchList(searches) {
+  const list = document.getElementById('search-history');
+  if (!list) return;
+  list.innerHTML = searches.map(s => `
+    <div class="conv-item" onclick="searchMaterials('${s.query.replace(/'/g, "\\'")}')" title="Re-search ${s.query}">
+      🔍 ${s.query}
+    </div>
+  `).join('');
+}
+
+// Sidebar Init
+window.addEventListener('DOMContentLoaded', () => {
+  loadSearchHistory();
+});
+</script>
+</body>
+</html>
+
+
+

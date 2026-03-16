@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EduBot – Groups</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+<style>
+:root {
+  --bg:#0a0d14; --surface:#111520; --card:#161c2d; --border:#1e2840;
+  --accent:#4f8ef7; --accent2:#7c3aed; --text:#e8eaf0; --muted:#6b7280;
+  --grad:linear-gradient(135deg,#4f8ef7,#7c3aed);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:var(--bg); color:var(--text); font-family:'Space Grotesk',sans-serif; height:100vh; display:flex; flex-direction:column; }
+header {
+  padding:1rem 1.5rem; background:var(--surface); border-bottom:1px solid var(--border);
+  display:flex; align-items:center; gap:1rem;
+}
+header a { color:var(--muted); text-decoration:none; font-size:0.85rem; }
+header a:hover { color:var(--accent); }
+.logo-text { font-family:'Syne',sans-serif; font-weight:800; font-size:1.3rem;
+  background:var(--grad); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+.main { display:flex; flex:1; overflow:hidden; }
+
+/* Groups sidebar */
+.groups-panel {
+  width:300px; background:var(--surface); border-right:1px solid var(--border);
+  display:flex; flex-direction:column; overflow:hidden;
+}
+.panel-header {
+  padding:1rem; border-bottom:1px solid var(--border);
+  display:flex; align-items:center; justify-content:space-between;
+}
+.panel-header h3 { font-size:0.9rem; font-weight:600; }
+.create-btn {
+  padding:0.4rem 0.8rem; background:var(--grad); border:none; border-radius:8px;
+  color:white; font-size:0.78rem; cursor:pointer; font-family:'Space Grotesk',sans-serif;
+}
+.groups-list { flex:1; overflow-y:auto; padding:0.5rem; }
+.group-card {
+  padding:0.8rem; border-radius:10px; cursor:pointer; margin-bottom:0.3rem;
+  border:1px solid var(--border); background:var(--card); transition:all 0.2s;
+}
+.group-card:hover, .group-card.active { border-color:var(--accent); }
+.group-card h4 { font-size:0.85rem; margin-bottom:0.2rem; }
+.group-card p { font-size:0.75rem; color:var(--muted); }
+.group-actions { display:flex; gap:0.5rem; margin-top:0.5rem; }
+.join-btn, .open-btn {
+  padding:0.3rem 0.6rem; border-radius:6px; font-size:0.72rem; cursor:pointer;
+  font-family:'Space Grotesk',sans-serif; border:none; transition:all 0.2s;
+}
+.join-btn { background:rgba(79,142,247,0.15); color:var(--accent); border:1px solid rgba(79,142,247,0.3); }
+.join-btn:hover { background:var(--accent); color:white; }
+.open-btn { background:var(--surface); color:var(--muted); border:1px solid var(--border); }
+.open-btn:hover { color:var(--text); border-color:var(--text); }
+
+/* Group chat area */
+.chat-area { flex:1; display:flex; flex-direction:column; }
+.chat-header {
+  padding:1rem 1.5rem; background:var(--surface); border-bottom:1px solid var(--border);
+  display:flex; align-items:center; gap:1rem;
+}
+.chat-header h2 { font-size:1rem; font-weight:600; }
+.member-chips { display:flex; gap:0.3rem; flex-wrap:wrap; }
+.member-chip {
+  padding:0.25rem 0.6rem; background:var(--card); border:1px solid var(--border);
+  border-radius:20px; font-size:0.72rem; color:var(--muted);
+}
+.member-chip.teacher { border-color:rgba(124,58,237,0.4); color:#a78bfa; }
+.messages { flex:1; overflow-y:auto; padding:1.5rem; display:flex; flex-direction:column; gap:1rem; }
+.group-msg { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:0.8rem 1rem; max-width:75%; }
+.group-msg.own { background:var(--user-bubble, #1e3a5f); align-self:flex-end; }
+.group-msg.other { align-self:flex-start; }
+.msg-sender { font-size:0.75rem; font-weight:600; color:var(--accent); margin-bottom:0.3rem; }
+.msg-teacher { color:#a78bfa !important; }
+.msg-text { font-size:0.88rem; line-height:1.5; }
+.translated-text {
+  font-size:0.78rem; color:var(--muted); margin-top:0.4rem; padding-top:0.4rem;
+  border-top:1px solid var(--border); font-style:italic;
+}
+.lang-badge {
+  display:inline-flex; align-items:center; gap:0.2rem; font-size:0.68rem;
+  color:var(--accent); background:rgba(79,142,247,0.1); padding:0.15rem 0.4rem;
+  border-radius:4px; margin-left:0.4rem;
+}
+.msg-time { font-size:0.7rem; color:var(--muted); margin-top:0.3rem; }
+.input-area { padding:1rem 1.5rem; border-top:1px solid var(--border); background:var(--surface); }
+.input-box { display:flex; gap:0.7rem; }
+.text-input {
+  flex:1; padding:0.8rem 1rem; background:var(--card); border:1px solid var(--border);
+  border-radius:12px; color:var(--text); font-family:'Space Grotesk',sans-serif; font-size:0.9rem;
+  outline:none; transition:border-color 0.2s;
+}
+.text-input:focus { border-color:var(--accent); }
+.send-btn {
+  padding:0.8rem 1.2rem; background:var(--grad); border:none; border-radius:12px;
+  color:white; cursor:pointer; font-size:1rem;
+}
+.empty-state { flex:1; display:flex; align-items:center; justify-content:center; flex-direction:column; color:var(--muted); gap:1rem; }
+.empty-state h3 { font-family:'Syne',sans-serif; font-size:1.3rem; color:var(--text); }
+
+/* Modal */
+.modal-overlay {
+  display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7);
+  align-items:center; justify-content:center; z-index:100;
+}
+.modal-overlay.open { display:flex; }
+.modal {
+  background:var(--card); border:1px solid var(--border); border-radius:20px;
+  padding:2rem; width:400px; max-width:90vw;
+}
+.modal h3 { font-family:'Syne',sans-serif; margin-bottom:1.5rem; }
+.form-group { margin-bottom:1rem; }
+.form-group label { display:block; font-size:0.82rem; color:var(--muted); margin-bottom:0.4rem; }
+.form-group input, .form-group textarea {
+  width:100%; padding:0.7rem 0.9rem; background:var(--surface); border:1px solid var(--border);
+  border-radius:10px; color:var(--text); font-family:'Space Grotesk',sans-serif; outline:none;
+}
+.form-group textarea { resize:vertical; min-height:80px; }
+.modal-actions { display:flex; gap:0.7rem; justify-content:flex-end; margin-top:1rem; }
+.cancel-btn { padding:0.6rem 1.2rem; background:var(--surface); border:1px solid var(--border); border-radius:10px; color:var(--muted); cursor:pointer; font-family:'Space Grotesk',sans-serif; }
+.confirm-btn { padding:0.6rem 1.2rem; background:var(--grad); border:none; border-radius:10px; color:white; cursor:pointer; font-family:'Space Grotesk',sans-serif; }
+::-webkit-scrollbar { width:4px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+</style>
+</head>
+<body>
+<header>
+  <a href="/chat">← Back to Chat</a>
+  <span class="logo-text">🎓 EduBot Groups</span>
+  <span style="margin-left:auto;font-size:0.82rem;color:var(--muted)">
+    🌐 Your language: <strong style="color:var(--accent)">{{ user.language.upper() }}</strong>
+    | 👤 {{ user.username }} ({{ user.role }})
+  </span>
+</header>
+
+<div class="main">
+  <div class="groups-panel">
+    <div class="panel-header">
+      <h3>Study Groups</h3>
+      <button class="create-btn" onclick="showCreateModal()">+ Create</button>
+    </div>
+    <div class="groups-list" id="groups-list">
+      <!-- Populated by JS -->
+    </div>
+  </div>
+
+  <div class="chat-area" id="chat-area">
+    <div class="empty-state" id="empty-state">
+      <span style="font-size:3rem">👥</span>
+      <h3>Select a Group</h3>
+      <p>Join or create a study group to start chatting with multilingual translation</p>
+    </div>
+  </div>
+</div>
+
+<!-- Create Group Modal -->
+<div class="modal-overlay" id="create-modal">
+  <div class="modal">
+    <h3>Create Study Group</h3>
+    <div class="form-group">
+      <label>Group Name</label>
+      <input type="text" id="group-name" placeholder="e.g. Data Science Study Group">
+    </div>
+    <div class="form-group">
+      <label>Description</label>
+      <textarea id="group-desc" placeholder="What will this group study?"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="cancel-btn" onclick="closeModal()">Cancel</button>
+      <button class="confirm-btn" onclick="createGroup()">Create Group</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const socket = io();
+let currentGroupId = null;
+const userLang = '{{ user.language }}';
+const userId = {{ user.id }};
+const username = '{{ user.username }}';
+const userRole = '{{ user.role }}';
+
+// Load groups
+async function loadGroups() {
+  const r = await fetch('/api/groups');
+  const groups = await r.json();
+  const list = document.getElementById('groups-list');
+  list.innerHTML = groups.map(g => `
+    <div class="group-card ${g.id === currentGroupId ? 'active' : ''}" id="group-card-${g.id}">
+      <h4>👥 ${escapeHtml(g.name)}</h4>
+      <p>${escapeHtml(g.description || 'No description')} · ${g.member_count} members</p>
+      <div class="group-actions">
+        ${g.is_member 
+          ? `<button class="open-btn" onclick="openGroupChat(${g.id}, '${escapeHtml(g.name)}')">💬 Open</button>`
+          : `<button class="join-btn" onclick="joinAndOpen(${g.id}, '${escapeHtml(g.name)}')">➕ Join</button>`
+        }
+      </div>
+    </div>
+  `).join('');
+}
+
+async function joinAndOpen(id, name) {
+  await fetch(`/api/groups/${id}/join`, {method:'POST'});
+  await loadGroups();
+  openGroupChat(id, name);
+}
+
+function openGroupChat(groupId, groupName) {
+  if (currentGroupId) socket.emit('leave_group', {group_id: currentGroupId});
+  currentGroupId = groupId;
+  
+  document.querySelectorAll('.group-card').forEach(c => c.classList.remove('active'));
+  const card = document.getElementById(`group-card-${groupId}`);
+  if (card) card.classList.add('active');
+  
+  const area = document.getElementById('chat-area');
+  area.innerHTML = `
+    <div class="chat-header">
+      <div>
+        <h2>👥 ${escapeHtml(groupName)}</h2>
+        <div style="font-size:0.75rem;color:var(--muted);margin-top:0.2rem">
+          Messages are automatically translated to each member's language
+        </div>
+      </div>
+    </div>
+    <div class="messages" id="group-messages"></div>
+    <div class="input-area">
+      <div style="font-size:0.75rem;color:var(--muted);margin-bottom:0.5rem">
+        🌐 You're chatting in <strong style="color:var(--accent)">${userLang.toUpperCase()}</strong> — others will see it in their language
+      </div>
+      <div class="input-box">
+        <input type="text" class="text-input" id="group-input" placeholder="Type a message..." onkeydown="if(event.key==='Enter') sendGroupMessage()">
+        <button class="send-btn" onclick="sendGroupMessage()">➤</button>
+      </div>
+    </div>`;
+  
+  socket.emit('join_group', {group_id: groupId});
+}
+
+function sendGroupMessage() {
+  const input = document.getElementById('group-input');
+  const msg = input.value.trim();
+  if (!msg) return;
+  socket.emit('group_message', {group_id: currentGroupId, message: msg});
+  input.value = '';
+}
+
+socket.on('new_group_message', (data) => {
+  const msgs = document.getElementById('group-messages');
+  if (!msgs) return;
+  
+  const isOwn = data.user_id === userId;
+  const myTranslation = data.translations[userLang] || data.original_content;
+  const isTeacher = data.role === 'teacher';
+  
+  const div = document.createElement('div');
+  div.className = `group-msg ${isOwn ? 'own' : 'other'}`;
+  
+  const showOriginal = !isOwn && data.original_lang !== userLang;
+  const time = new Date(data.timestamp).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+  
+  div.innerHTML = `
+    ${!isOwn ? `<div class="msg-sender ${isTeacher ? 'msg-teacher' : ''}">${isTeacher ? '👨‍🏫' : '👤'} ${escapeHtml(data.username)}<span class="lang-badge">${data.original_lang.toUpperCase()}</span></div>` : ''}
+    <div class="msg-text">${escapeHtml(myTranslation)}</div>
+    ${showOriginal ? `<div class="translated-text">Original (${data.original_lang_name}): ${escapeHtml(data.original_content)}</div>` : ''}
+    <div class="msg-time">${time}</div>`;
+  
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+});
+
+socket.on('user_joined', (data) => {
+  const msgs = document.getElementById('group-messages');
+  if (!msgs) return;
+  const div = document.createElement('div');
+  div.style.cssText = 'text-align:center;font-size:0.75rem;color:var(--muted);padding:0.3rem';
+  div.textContent = `${data.username} joined the group`;
+  msgs.appendChild(div);
+});
+
+// Create group
+function showCreateModal() { document.getElementById('create-modal').classList.add('open'); }
+function closeModal() { document.getElementById('create-modal').classList.remove('open'); }
+
+async function createGroup() {
+  const name = document.getElementById('group-name').value.trim();
+  const description = document.getElementById('group-desc').value.trim();
+  if (!name) { alert('Group name required'); return; }
+  
+  const r = await fetch('/api/groups', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({name, description})
+  });
+  const d = await r.json();
+  if (d.success) {
+    closeModal();
+    await loadGroups();
+    openGroupChat(d.group_id, name);
+  }
+}
+
+function escapeHtml(text) {
+  if (!text) return '';
+  return String(text).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+loadGroups();
+</script>
+</body>
+</html>
